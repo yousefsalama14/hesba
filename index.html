@@ -13,6 +13,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="login.css">
+<style>html.sa,html.sa body{height:var(--h);overflow:hidden}html.sa #app,html.sa #login,html.sa #splash{bottom:auto;height:var(--h)}</style>
+<script>/* iPhone من الأيقونة: Safari بيحسب الصفحة أقصر من الشاشة بارتفاع شريط الساعة، فبناخد طول الشاشة نفسها */
+(function(){if(navigator.standalone!==true)return;var d=document.documentElement,f=function(){var up=innerHeight>innerWidth,gap=screen.height-innerHeight;d.classList.toggle('sa',up&&gap>0&&gap<100);d.style.setProperty('--h',screen.height+'px')};f();addEventListener('resize',f);addEventListener('pageshow',f)})()</script>
 </head>
 <body class="wait">
 <div id="app">
