@@ -1,4 +1,4 @@
-const VER = 'hesba-3adb91f3', CORE = ['./', 'index.html', 'app.css', 'login.css', 'fonts.css', 'icons.js', 'core.js', 'app.js', 'cloud.js', 'manifest.webmanifest', 'readex-ar.woff2', 'readex-la.woff2', 'icon-192.png', 'apple-touch-icon.png'];
+const VER = 'hesba-74852330', CORE = ['./', 'index.html', 'app.css', 'login.css', 'fonts.css', 'icons.js', 'core.js', 'app.js', 'cloud.js', 'manifest.webmanifest', 'readex-ar.woff2', 'readex-la.woff2', 'icon-192.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VER).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 /* على نفس الدومين فيه تطبيقات تانية: بنمسح نسخ حِسبة القديمة بس */
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('hesba-') && x !== VER).map(x => caches.delete(x)))).then(() => self.clients.claim())));
