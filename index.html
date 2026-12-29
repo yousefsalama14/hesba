@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حِسبة</title>
+<meta name="description" content="حساب فلوسك وكروتك وأقساطك في مكان واحد">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0C12">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حِسبة">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="login.css">
+</head>
+<body class="wait">
+<div id="app">
+  <main id="view" tabindex="-1"></main>
+  <div class="dock">
+    <nav id="nav" aria-label="التنقل"></nav>
+    <button class="fab" data-act="add" aria-label="إضافة حركة"></button>
+  </div>
+  <div id="shade" data-act="close"></div>
+  <section id="sheet" role="dialog" aria-modal="true" aria-hidden="true" inert></section>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<section id="login" aria-label="تسجيل الدخول">
+  <div class="ltop"><div class="wm">حِسبة</div><p class="sub">فلوسك كلها في مكان واحد.</p><svg class="mtx" viewBox="0 0 393 270" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><circle cx="28.8" cy="256.5" r="7" opacity="0.37" style="--c:0"/><circle cx="28.8" cy="229.5" r="7" opacity="0.62" style="--c:0"/><circle cx="59.2" cy="256.5" r="7" opacity="0.29" style="--c:1"/><circle cx="59.2" cy="229.5" r="7" opacity="0.45" style="--c:1"/><circle cx="59.2" cy="202.5" r="7" opacity="0.62" style="--c:1"/><circle cx="89.8" cy="256.5" r="7" opacity="0.37" style="--c:2"/><circle cx="89.8" cy="229.5" r="7" opacity="0.62" style="--c:2"/><circle cx="120.2" cy="256.5" r="7" opacity="0.24" style="--c:3"/><circle cx="120.2" cy="229.5" r="7" opacity="0.37" style="--c:3"/><circle cx="120.2" cy="202.5" r="7" opacity="0.49" style="--c:3"/><circle cx="120.2" cy="175.5" r="7" opacity="0.62" style="--c:3"/><circle cx="150.8" cy="256.5" r="7" opacity="0.29" style="--c:4"/><circle cx="150.8" cy="229.5" r="7" opacity="0.45" style="--c:4"/><circle cx="150.8" cy="202.5" r="7" opacity="0.62" style="--c:4"/><circle cx="181.2" cy="256.5" r="7" opacity="0.22" style="--c:5"/><circle cx="181.2" cy="229.5" r="7" opacity="0.32" style="--c:5"/><circle cx="181.2" cy="202.5" r="7" opacity="0.42" style="--c:5"/><circle cx="181.2" cy="175.5" r="7" opacity="0.52" style="--c:5"/><circle cx="181.2" cy="148.5" r="7" opacity="0.62" style="--c:5"/><circle cx="211.8" cy="256.5" r="7" opacity="0.24" style="--c:6"/><circle cx="211.8" cy="229.5" r="7" opacity="0.37" style="--c:6"/><circle cx="211.8" cy="202.5" r="7" opacity="0.49" style="--c:6"/><circle cx="211.8" cy="175.5" r="7" opacity="0.62" style="--c:6"/><circle cx="242.2" cy="256.5" r="7" opacity="0.20" style="--c:7"/><circle cx="242.2" cy="229.5" r="7" opacity="0.29" style="--c:7"/><circle cx="242.2" cy="202.5" r="7" opacity="0.37" style="--c:7"/><circle cx="242.2" cy="175.5" r="7" opacity="0.45" style="--c:7"/><circle cx="242.2" cy="148.5" r="7" opacity="0.54" style="--c:7"/><circle cx="242.2" cy="121.5" r="7" opacity="0.62" style="--c:7"/><circle cx="272.8" cy="256.5" r="7" opacity="0.22" style="--c:8"/><circle cx="272.8" cy="229.5" r="7" opacity="0.32" style="--c:8"/><circle cx="272.8" cy="202.5" r="7" opacity="0.42" style="--c:8"/><circle cx="272.8" cy="175.5" r="7" opacity="0.52" style="--c:8"/><circle cx="272.8" cy="148.5" r="7" opacity="0.62" style="--c:8"/><circle cx="303.2" cy="256.5" r="7" opacity="0.19" style="--c:9"/><circle cx="303.2" cy="229.5" r="7" opacity="0.26" style="--c:9"/><circle cx="303.2" cy="202.5" r="7" opacity="0.33" style="--c:9"/><circle cx="303.2" cy="175.5" r="7" opacity="0.41" style="--c:9"/><circle cx="303.2" cy="148.5" r="7" opacity="0.48" style="--c:9"/><circle cx="303.2" cy="121.5" r="7" opacity="0.55" style="--c:9"/><circle cx="303.2" cy="94.5" r="7" opacity="0.62" style="--c:9"/><circle cx="333.8" cy="256.5" r="7" opacity="0.18" style="--c:10"/><circle cx="333.8" cy="229.5" r="7" opacity="0.24" style="--c:10"/><circle cx="333.8" cy="202.5" r="7" opacity="0.31" style="--c:10"/><circle cx="333.8" cy="175.5" r="7" opacity="0.37" style="--c:10"/><circle cx="333.8" cy="148.5" r="7" opacity="0.43" style="--c:10"/><circle cx="333.8" cy="121.5" r="7" opacity="0.49" style="--c:10"/><circle cx="333.8" cy="94.5" r="7" opacity="0.56" style="--c:10"/><circle cx="333.8" cy="67.5" r="7" opacity="0.62" style="--c:10"/><circle cx="364.2" cy="256.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="229.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="202.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="175.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="148.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="121.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="94.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="67.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="40.5" r="7" class="l" style="--c:11"/><circle cx="364.2" cy="13.5" r="7" class="l" style="--c:11"/></svg></div>
+  <div class="lbt"><div class="llock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path class="sh" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+  <div id="lbtns"><button class="lb g" id="lgoogle" type="button">الدخول بحساب Google</button><button class="lb e" id="lmail" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>الدخول بالإيميل</button><p class="lnew">أول مرة؟ <button type="button" id="lnew">اعمل حساب جديد</button></p></div>
+  <form id="lform" hidden novalidate>
+    <label for="le">الإيميل</label><input id="le" type="email" dir="ltr" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+    <label for="lpw">كلمة السر</label><div class="pw"><input id="lpw" type="password" dir="ltr" autocomplete="current-password"><button type="button" id="leye" aria-label="إظهار كلمة السر" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <button class="lb go" id="lgo">دخول</button>
+    <div class="lrow"><button type="button" id="lback">رجوع</button><button type="button" id="lforgot">نسيت كلمة السر؟</button></div>
+  </form>
+  <p id="lerr" role="alert"></p></div>
+</section>
+<div id="splash"><b>حِسبة</b></div>
+<script src="icons.js"></script><script src="core.js"></script>
+<script type="module" src="cloud.js"></script>
+</body>
+</html>
