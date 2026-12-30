@@ -30,30 +30,43 @@ const get = k => { try { return localStorage.getItem(k); } catch (e) { return nu
 
 async function start(u) {
   const key = 'hesba:' + u.uid, base = `data/users/${u.uid}/hesba`, col = collection(db, base + '/state');
-  let last = {}, timer = 0, sent = +get(key + ':at') || 0, waiting = false, cur = null, loaded = false;
-  const push = () => { clearTimeout(timer); timer = 0; if (!cur || cur.demo) return; const P = split(cur), ch = Object.keys(P).filter(k => P[k] !== last[k]), gone = Object.keys(last).filter(k => !(k in P) && last[k] !== '[]'); if (!ch.length && !gone.length) return put(key + ':dirty', null);
+  let last = {}, timer = 0, sent = +get(key + ':at') || 0, waiting = false, cur = null, loaded = false, synced = false, go; const ready = new Promise(r => go = r);
+  const push = () => { clearTimeout(timer); timer = 0; if (!synced || !cur || cur.demo) return; const P = split(cur), ch = Object.keys(P).filter(k => P[k] !== last[k]), gone = Object.keys(last).filter(k => !(k in P) && last[k] !== '[]'); if (!ch.length && !gone.length) return put(key + ':dirty', null);
     const b = writeBatch(db), at = Math.max(Date.now(), sent + 1); ch.forEach(k => b.set(doc(col, k), { j: P[k], at, by: ME })); gone.forEach(k => b.set(doc(col, k), { j: '[]', at, by: ME }));
     last = P; sent = at; put(key + ':at', at); waiting = true; b.commit().then(() => { if (sent === at) { waiting = false; put(key + ':dirty', null); } }).catch(() => { last = {}; }); };
   const keep = (id, S, why) => setDoc(doc(db, `${base}/backup/${id}`), { j: JSON.stringify(S), at: Date.now(), why }).catch(() => {});
-  window.HESBA = { key, email: u.email || '', status: () => waiting || timer ? 'هيترفع لما النت يرجع' : 'محفوظ على حسابك',
-    saved: S => { cur = S; if (S.demo || !loaded) return; put(key + ':dirty', '1'); clearTimeout(timer); timer = setTimeout(push, 700); },
+  window.HESBA = { key, ready, flush: push, email: u.email || '', status: () => waiting || timer || !synced && get(key + ':dirty') ? 'هيترفع لما النت يرجع' : 'محفوظ على حسابك',
+    /* قبل ما نشوف نسخة الحساب التعديل بيتحفظ على الموبايل بس، عشان مانكتبش فوق نسخة أحدث */
+    saved: S => { cur = S; if (S.demo || !loaded) return; put(key + ':dirty', '1'); if (!synced) return; clearTimeout(timer); timer = setTimeout(push, 700); },
     signOut: async () => { push(); await Promise.race([waitForPendingWrites(db).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); if (get(key + ':dirty') && !confirm('فيه تعديلات لسه ماترفعتش. لو خرجت دلوقتي هتضيع. تخرج؟')) return; [key, key + ':at', key + ':dirty'].forEach(k => put(k, null)); await signOut(auth); location.reload(); },
     feed: async syms => { if (!/^https:/.test(HELPER)) throw { t: 'المساعد لسه ماتركبش' }; if (!navigator.onLine) throw { t: 'مفيش نت دلوقتي' }; const r = await (await fetch(HELPER, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ t: await u.getIdToken(), syms }) })).json(); if (r.err === 'user') throw { t: 'المساعد شغال مع حساب Google صاحب التطبيق بس' }; if (r.err) throw { t: 'المساعد ماردّش. جرّب بعد شوية' }; return r; } };
   let local = null; try { local = JSON.parse(get(key)); } catch (e) {} if (local && local.demo) local = null;
-  const dirty = !!get(key + ':dirty');
-  /* على جهاز جديد لازم نستنى نسخة الحساب، عشان مانكتبش فوقها ببيانات فاضية */
-  let cloud = null; try { cloud = read(await Promise.race([getDocsFromServer(col), new Promise((_, no) => setTimeout(() => no(0), local ? 2500 : 15000))])); } catch (e) { if (!local) { B.className = 'out'; return say('محتاج نت أول مرة بس، عشان نجيب بياناتك. افتح التطبيق تاني لما النت يرجع'); } }
-  const there = cloud && join(cloud.P);
-  if (there && (!local || !dirty || cloud.at > sent && cloud.by !== ME)) { if (local && dirty) { const mine = +new Date(); keep('conflict-' + mine, local, 'other device was newer'); } last = cloud.P; sent = cloud.at; put(key, JSON.stringify(there)); put(key + ':at', sent); put(key + ':dirty', null); }
-  else if (there) last = cloud.P;
-  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'app.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-  loaded = true; try { cur = JSON.parse(get(key)); } catch (e) {}
-  if (cur && !cur.demo && (dirty || (cloud && !there))) push();
-  if (cur && !cur.demo) keep('day-' + new Date().getDay(), cur, 'daily');
-  onSnapshot(col, { includeMetadataChanges: false }, s => { if (s.metadata.hasPendingWrites || s.metadata.fromCache) return; const c = read(s); if (c.by === ME || c.at <= sent || timer) return; const S = join(c.P); if (!S) return; last = c.P; sent = c.at; cur = S; put(key, JSON.stringify(S)); put(key + ':at', sent); window.HESBA.replace && window.HESBA.replace(S); }, () => {});
-  addEventListener('pagehide', push); document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });
-  if (B.classList.contains('out')) { B.classList.add('in'); $('#login').classList.add('bye'); setTimeout(() => { B.className = ''; }, 380); } else B.className = '';
+  const dirty = !!get(key + ':dirty'), was = local && { tx: new Set(local.tx.map(t => t.id)), box: new Set((local.inbox || []).map(x => x.id)) };
+  const fetched = Promise.race([getDocsFromServer(col), new Promise((_, no) => setTimeout(() => no(0), local ? 8000 : 15000))]).then(read);
+  const show = async () => { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'app.js?v=80355712'; s.onload = ok; s.onerror = no; document.head.append(s); }); loaded = true; try { cur = JSON.parse(get(key)); } catch (e) {} };
+  const adopt = (S, P, at) => { last = P; sent = at; cur = S; put(key, JSON.stringify(S)); put(key + ':at', at); };
+  let cloud = null;
+  if (local) {
+    /* البيانات على الموبايل: افتح بيها على طول، وبعدها راجع نسخة الحساب */
+    await show(); SPLASH.done(); try { cloud = await fetched; } catch (e) {}
+    const there = cloud && join(cloud.P), edited = !!get(key + ':dirty');
+    if (there && (edited ? cloud.at > sent && cloud.by !== ME : cloud.at !== sent)) {
+      const mine = cur; adopt(there, cloud.P, cloud.at); put(key + ':dirty', null); synced = true;
+      if (edited) { keep('conflict-' + Date.now(), mine, 'other device was newer'); /* اللي اتسجل في اللحظة دي بيتضاف على النسخة الأحدث */
+        const has = new Set(there.tx.map(t => t.id)), add = mine.tx.filter(t => !was.tx.has(t.id) && !has.has(t.id)), left = new Set((mine.inbox || []).map(x => x.id));
+        there.inbox = (there.inbox || []).filter(x => !was.box.has(x.id) || left.has(x.id)); if (add.length) { there.tx = add.concat(there.tx); there.tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0); } put(key, JSON.stringify(there)); put(key + ':dirty', '1'); }
+      window.HESBA.replace && window.HESBA.replace(there); cur = there; if (edited) push();
+    } else { if (there) last = cloud.P; synced = true; if (edited || cloud && !there) push(); }
+  } else {
+    /* على جهاز جديد لازم نستنى نسخة الحساب، عشان مانكتبش فوقها ببيانات فاضية */
+    const turn = B.classList.contains('out') ? ($('#login').classList.add('bye'), new Promise(r => setTimeout(() => { $('#login').classList.remove('bye'); SPLASH.again(); r(); }, 320))) : SPLASH.skeleton();
+    try { cloud = await fetched; } catch (e) { await turn; SPLASH.out(); return say('محتاج نت أول مرة بس، عشان نجيب بياناتك. افتح التطبيق تاني لما النت يرجع'); }
+    const there = join(cloud.P); if (there) adopt(there, cloud.P, cloud.at); await show(); synced = true; await turn; SPLASH.done();
+  }
+  go(); if (cur && !cur.demo) keep('day-' + new Date().getDay(), cur, 'daily');
+  onSnapshot(col, { includeMetadataChanges: false }, s => { if (s.metadata.hasPendingWrites || s.metadata.fromCache) return; const c = read(s); if (c.by === ME || c.at <= sent || timer) return; const S = join(c.P); if (!S) return; adopt(S, c.P, c.at); window.HESBA.replace && window.HESBA.replace(S); }, () => {});
 }
+addEventListener('pagehide', () => window.HESBA && window.HESBA.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden && window.HESBA) window.HESBA.flush(); });
 let on = null;
-onAuthStateChanged(auth, u => { if (u) { if (on) return; on = u.uid; start(u); } else if (!on) B.className = 'out'; });
+onAuthStateChanged(auth, u => { if (u) { if (on) return; on = u.uid; start(u); } else if (!on) SPLASH.out(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

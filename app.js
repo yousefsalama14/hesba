@@ -415,12 +415,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
 document.addEventListener('input', e => { if (e.target.id === 'addNote') add.note = e.target.value; if (e.target.id === 'addDate' && e.target.value) add.date = e.target.value; if (e.target.id === 'q') list(e.target.value); if (e.target.dataset.msg && e.target.value) { const x = find('inbox', e.target.dataset.msg); x.date = e.target.value; delete x.at; save(); } if (e.target.dataset.bank) bankRow(e.target); });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'bankF') return saveBank(e.target); const f = form, d = Object.fromEntries(new FormData(e.target)); for (const k in d) d[k] = d[k].trim(); const miss = f.fields.find(x => !x.opt && !x.o && !d[x.k]); if (miss) { $('#ferr').textContent = 'كمّل خانة: ' + miss.l; return; } const b = snap(), r = f.save(d); if (typeof r === 'string') { S = JSON.parse(b); $('#ferr').textContent = r; return; } if (r && r.next) { save(); render(); r.next(); return; } close(); commit('اتحفظ', b); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#sheet').classList.contains('on')) close(); return; } if (add && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (/^[\d.+\-]$/.test(e.key)) A.key(e.key); else if (e.key === 'Backspace') { e.preventDefault(); A.key('del'); } } });
-let calAt = 0; const autoCal = () => { if ((X || S.set.cal) && Date.now() - calAt > 3e5) { calAt = Date.now(); fetchCal(true); } };
+let calAt = X && X.ready ? Infinity : 0; const autoCal = () => { if ((X || S.set.cal) && Date.now() - calAt > 3e5) { calAt = Date.now(); fetchCal(true); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#sheet').classList.contains('on')) { render(); autoCal(); } });
 $('.fab').innerHTML = ic('plus');
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ tab, range, wf, cur }));
 const boot = d => { d = d || {}; if (TABS.some(t => t[0] === d.tab)) tab = d.tab; if (d.range) range = d.range; if (d.wf) wf = d.wf; if (d.cur) cur = d.cur; render(); };
 if (hot && hot.ready) { render(); hot.ready(boot); } else boot(hot && hot.data);
-autoCal();
+if (X && X.ready) X.ready.then(() => { calAt = 0; autoCal(); }); else autoCal();
 if (X) X.replace = s => { S = s; H.upgrade(S, today()); undo = null; if (!$('#sheet').classList.contains('on')) render(); };
 }
