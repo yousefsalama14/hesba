@@ -211,11 +211,11 @@ function parseMany(text, today, seen) {
   /* الـ iPhone بيقلب --- لشرطة طويلة وهو بيكتب، فبنقبل الاتنين */
   const raw = String(text).replace(/\r/g, ''), sep = /^\s*[-–—_=*]{2,}\s*$|^\s*—\s*$/, lines = raw.split('\n');
   const parts = (lines.some(l => sep.test(l) || isStamp(l)) ? lines.reduce((A, l) => { if (sep.test(l)) A.push(''); else if (isStamp(l)) A.push(l + '\n'); else A[A.length - 1] += l + '\n'; return A; }, ['']) : raw.split(/\n\s*\n/)).map(x => x.trim()).filter(Boolean);
-  const out = { items: [], says: [], dup: 0, bad: 0, secret: 0, info: 0, err: '' }, done = new Set(seen || []);
+  const out = { items: [], says: [], dup: 0, bad: 0, ad: 0, secret: 0, info: 0, err: '' }, done = new Set(seen || []);
   for (const part of parts) { const m = isStamp(part.split('\n')[0]) && part.match(/^@?([^\n]*)\n?/), body = m ? part.slice(m[0].length).trim() : part; if (!body) continue; const r = parseSMS(body);
     const date = (m && readDate(latin(m[1]), today)) || readDate(latin(body), today, /16990/.test(body)) || today;
     if (r.avail != null) out.says.push({ key: r.wallet ? 'wallet' : r.last4, v: r.avail, date });
-    if (r.err) { if (r.secret) out.secret++; else if (r.info) out.info++; else out.bad++; out.err = r.err; continue; }
+    if (r.err) { if (r.secret) out.secret++; else if (r.ad) out.ad++; else if (r.info) out.info++; else out.bad++; out.err = r.err; continue; }
     const key = hash(latin(body).replace(/\s+/g, ' ').trim());
     if (done.has(key)) { out.dup++; continue; } done.add(key); out.items.push(Object.assign(r, { date, key })); }
   return out;
@@ -224,12 +224,14 @@ function parseMany(text, today, seen) {
 function parseSMS(text) {
   const s = latin(text).replace(/ـ/g, '').replace(/\s+/g, ' ').trim();
   if (!s) return { err: 'الرسالة فاضية' };
-  if (/\bOTP\b|one[- ]?time|verification code|passcode|رمز (?:التحقق|التأكيد|السري)|كود (?:التحقق|التأكيد)|كلمة (?:السر|المرور)/i.test(s)) return { secret: true, err: 'دي رسالة كود سري. مش بتتقرا ولا بتتحفظ.' };
+  if (/\bOTP\b|one[- ]?time|verification code|passcode|رمز (?:التحقق|التأكيد|التفعيل|السري)|كود (?:التحقق|التأكيد|التفعيل)|كلمة (?:السر|المرور)/i.test(s)) return { secret: true, err: 'دي رسالة كود سري. مش بتتقرا ولا بتتحفظ.' };
   const N = '(\\d[\\d,]*(?:\\.\\d+)?)', C = '(?:EGP|\\bL\\.?E\\b\\.?|ج\\.?\\s?م\\.?(?![\\u0600-\\u06ff])|جنيه(?:ا)?(?: مصري)?|ج(?![\\u0600-\\u06ff.]))', val = x => parseFloat(x.replace(/,/g, ''));
   const av = s.match(new RegExp('(?:available (?:card )?(?:limit|balance)|الرصيد(?: المتاح| المتوفر| الحالي)?|الحد المتاح|المتاح|كاش الحالي)\\s*(?:is|هو|:)?\\s*' + C + '?\\s*' + N + '(?:\\s*' + C + ')?', 'i')), avail = av ? val(av[1]) : null, q = av ? s.replace(av[0], ' ') : s;
   const am = q.match(new RegExp('(?:بمبلغ|مبلغ|charged(?: for)?|paying|خصم)\\s*' + C + '?\\s*' + N, 'i')) || q.match(new RegExp(C + '\\s*' + N, 'i')) || q.match(new RegExp(N + '\\s*' + C, 'i')) || q.match(/(\d[\d,]*\.\d\d)\s*سحب/) || q.match(/سحب\D{0,30}(\d[\d,]*\.\d\d)/);
   const wallet = /فودافون كاش|محفظتك|محفظتكم/.test(s), amount = am ? val(am[1]) : 0;
   const c = s.match(/\*+\s*(\d{4})(?!\d)/) || s.match(/(?<!\d)(\d{4})\*+/) || s.match(/(?:[xX]{2,}|#)\s*(\d{4})(?!\d)/) || s.match(/(?:حسابكم|حسابك)\D{0,14}(\d{4})(?!\d)/) || s.match(/(?:ending(?: with| in)?|المنتهية?|منتهية?|card|بطاقت?[كه]?ة?|كارت)[^\d]{0,24}(\d{4})(?!\d)/i), last4 = c ? c[1] : '';
+  /* إعلانات: خصم % أو كود أو لينك، ومفيهاش رقم حساب ولا رصيد ولا محفظة */
+  if (!last4 && !wallet && avail == null && /\d\s*%|%\s*\d|(?:استخدم|بكود|ادخل) (?:ال)?كود|برومو|promo ?code|استمتع|عرض خاص|اشترك|اربح|تطبق الشروط/i.test(s)) return { ad: true, err: 'دي رسالة إعلان، مش حركة' };
   if (!amount) return avail != null ? { info: true, err: 'الرسالة فيها رصيد بس', avail, last4, wallet } : { err: 'مالقيتش مبلغ في الرسالة' };
   const kind = /refund|revers|card\b.{0,20}was credited by|استرداد|مرتجع|رد مبلغ/i.test(s) ? 'refund' : /thank you for paying|payment (?:received|of)|تم سداد|سداد مستحقات/i.test(s) ? 'pay' : /سحب صراف|تم سحب|cash withdrawal|\bATM\b/i.test(s) ? 'atm' : /(?:إلى|الى) حساب(?:ك|كم)(?![\u0600-\u06ff])|[إا]ستقبال تحويل|credited|deposit|إيداع|ايداع|تم إضافة|تم اضافة/i.test(s) ? 'in' : /تحويل/.test(s) && /من (?:حساب|محفظت)(?:ك|كم)/.test(s) ? 'out' : 'buy';
   let where = '', w;

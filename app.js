@@ -51,7 +51,7 @@ function home() {
   return `<div class="row top"><span class="av">${esc((S.set.name || 'ح').slice(0, 1))}</span><div style="flex:1"><span class="mut sm">${hr >= 4 && hr < 12 ? 'صباح الخير' : 'مساء الخير'}</span><h1>${esc(S.set.name)}</h1></div>
   <button class="round" data-act="hide" aria-label="${S.set.hide ? 'إظهار الأرقام' : 'إخفاء الأرقام'}">${ic(S.set.hide ? 'eyeoff' : 'eye')}</button>
   <button class="round" data-act="settings" aria-label="الإعدادات">${ic('gear')}</button></div>
-  <div class="hero"><button class="worth" data-act="tab" data-id="wealth"><span class="mut">رأس المال</span><div class="big">${m(w.net, { round: 1 })}</div>
+  ${S.inbox.length ? `<button class="strip top" data-act="inbox">${ic('msg')}<span>${S.inbox.length === 1 ? 'حركة واحدة' : S.inbox.length === 2 ? 'حركتين' : `<bdi>${S.inbox.length}</bdi> ${S.inbox.length <= 10 ? 'حركات' : 'حركة'}`} من رسايل البنك مستنية مراجعتك</span>${ic('next')}</button>` : ''}<div class="hero"><button class="worth" data-act="tab" data-id="wealth"><span class="mut">رأس المال</span><div class="big">${m(w.net, { round: 1 })}</div>
     <div class="two"><span><i class="dot" style="background:#1E9E68"></i>ليك ${m(w.assets, { u: false, round: 1 })}</span><span><i class="dot" style="background:#D9483B"></i>عليك ${m(w.debts, { u: false, round: 1 })}</span></div>${S.cards.some(c => c.need) ? '<div class="sm" style="margin-top:10px;color:#9A5B00">من غير مديونية الكروت الناقصة</div>' : ''}</button>
   <div style="position:relative"><button class="join" style="top:4px" data-act="move" aria-label="تحويل بين الحسابات">${ic('swap')}</button>
   <div class="safe">${!S.demo && !S.set.salary ? `<span class="mut">مسموحلك تصرف في الأسبوع</span><p style="margin:4px 0 14px;font-weight:500">اكتب المرتب ويوم القبض عشان يتحسب.</p><button class="btn2" style="background:var(--lime);color:#12160A" data-act="fsalary">اكتب المرتب</button>` : `<span class="mut">مسموحلك تصرف في الأسبوع</span><div class="big">${m(sf.budget)}</div>${sf.free < 0 ? `<p class="sm" style="margin-top:4px">المحجوز للالتزامات ومشتريات الكروت أكبر من اللي معاك بـ ${m(-sf.free, { round: 1 })}</p>` : ''}
@@ -60,7 +60,7 @@ function home() {
     <div class="row sp sm mut" style="margin-top:4px"><span>${H.diff(T, sf.to) === 0 ? 'آخر يوم في الأسبوع' : `لحد ${WD[H.day(sf.to).getDay()] === 'جمعة' ? 'الجمعة' : 'القبض'} ${dm(sf.to)}`}</span><span>المرتب بعد ${days(c.left)}</span>`}</div></div></div></div>
   <div class="pills"><button data-act="lend">${ic('lend')}سلفة</button><button data-act="paygam">${ic('gam')}قسط جمعية</button><button data-act="paycard">${ic('card')}سداد كارت</button><button data-act="goldnew">${ic('gold')}شراء دهب</button></div>
   ${todo().length ? `<button class="strip todo" data-act="todo">${ic('edit')}<span>ناقص: ${esc(todo()[0].l)}${todo().length > 1 ? ` و<bdi>${todo().length - 1}</bdi> كمان` : ''}</span>${ic('next')}</button>` : ''}
-  ${!S.inbox.length && S.set.cal ? `<button class="strip calm" data-act="cal">${ic('msg')}<span>هات رسايل البنك الجديدة</span>${ic('next')}</button>` : ''}${S.inbox.length ? `<button class="strip" data-act="inbox">${ic('msg')}<span>${S.inbox.length === 1 ? 'حركة واحدة' : S.inbox.length === 2 ? 'حركتين' : `<bdi>${S.inbox.length}</bdi> ${S.inbox.length <= 10 ? 'حركات' : 'حركة'}`} من رسايل البنك مستنية مراجعتك</span>${ic('next')}</button>` : ''}
+  ${!S.inbox.length && S.set.cal ? `<button class="strip calm" data-act="cal">${ic('msg')}<span>هات رسايل البنك الجديدة</span>${ic('next')}</button>` : ''}
   <div class="tiles"><div class="tile"><span class="mut sm">دخل الدورة</span><div class="v">${m(inc, { round: 1 })}</div>${dots(false)}</div><div class="tile"><span class="mut sm">مصروف الدورة</span><div class="v">${m(exp, { round: 1 })}</div>${dots(true)}</div></div>
   <section class="b"><div class="hd"><h2>جاي قريب</h2></div><div class="panel" style="padding-block:6px">${soon.map(dueRow).join('') || '<p class="mut" style="padding:14px 0">مفيش حاجة جاية قريب.</p>'}</div></section>
   <section class="b"><div class="hd"><h2>آخر الحركات</h2><button class="lnk" data-act="all">الكل</button></div><div class="panel" style="padding-block:6px">${S.tx.slice(0, 5).map(txRow).join('')}</div></section>${demoLine()}`;
@@ -101,7 +101,7 @@ let teldaD = [];
 function takeMsgs(text) {
   const r = H.parseMany(text, today(), S.seen); r.says.forEach(x => H.heard(S, x.key, x.v, x.date));
   r.items.forEach(x => { S.seen.unshift(x.key); addMsg({ id: uid(), date: x.date, amount: x.amount, last4: x.last4, where: x.where, kind: x.kind, cat: x.cat, wallet: x.wallet }); }); S.seen = S.seen.slice(0, 500);
-  return { r, skip: [r.dup && `${r.dup} مكررة`, r.secret && `${r.secret} كود سري`, r.info && `${r.info} رصيد بس`, r.bad && `${r.bad} من غير مبلغ`].filter(Boolean).join('، ') };
+  return { r, skip: [r.dup && `${r.dup} مكررة`, r.secret && `${r.secret} كود سري`, r.info && `${r.info} رصيد بس`, r.ad && `${r.ad} إعلان`, r.bad && `${r.bad} من غير مبلغ`].filter(Boolean).join('، ') };
 }
 /* النسخة المستقلة: المساعد اللي على حساب Google بيرجّع الأسعار والرسايل في رد واحد. want = الزرار اللي اتداس، وفاضي = لوحدها */
 async function feed(want) {

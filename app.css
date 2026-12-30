@@ -109,3 +109,4 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit
 .gmn svg{display:inline-block}
 .btn2.cal{width:100%;justify-content:center;margin-bottom:12px;background:var(--blue,#2F6BF6);color:#fff}.btn2.cal:disabled{opacity:.6}.strip.calm{background:var(--s1);border-color:var(--line)}.strip.calm>svg:first-child{color:var(--blue2)}
 [hidden]{display:none!important}
+.strip.top{margin:0 0 12px}
