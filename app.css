@@ -110,3 +110,4 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit
 .btn2.cal{width:100%;justify-content:center;margin-bottom:12px;background:var(--blue,#2F6BF6);color:#fff}.btn2.cal:disabled{opacity:.6}.strip.calm{background:var(--s1);border-color:var(--line)}.strip.calm>svg:first-child{color:var(--blue2)}
 [hidden]{display:none!important}
 .strip.top{margin:0 0 12px}
+.btn2.wide{width:100%;justify-content:center;margin-top:12px}.bk{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.bk>span{flex:1}.bk b{display:block;font-weight:500}.bk .fld{width:140px;margin:0;text-align:left}.gapt{margin-top:12px}.gapt .tot,.gapt .tot b{color:var(--amber)}

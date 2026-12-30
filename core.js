@@ -72,9 +72,11 @@ function stockPos(S, x) {
   if (qty < 1e-9) qty = cost = 0;
   const value = qty * x.price; return Object.assign({}, x, { qty, cost, avg: qty ? cost / qty : 0, value, gain: value - cost, realized });
 }
+/* وقت أقدم سعر في القايمة. لو ناقصه الساعة بنكتب اليوم بس */
+const oldest = L => { const d = L.map(x => x.date).sort()[0], t = L.filter(x => x.date === d).map(x => x.at || ''); return { date: d, at: t.some(x => !x) ? '' : t.sort()[0] }; };
 function stockInfo(S) {
   const all = (S.stocks || []).map(x => stockPos(S, x)), items = all.filter(x => x.qty > 0), value = sum(items, x => x.value), cost = sum(items, x => x.cost);
-  return { all, items, value, cost, gain: value - cost, pct: cost ? (value - cost) / cost : 0, realized: sum(all, x => x.realized), date: items.map(x => x.date).sort()[0] };
+  return { all, items, value, cost, gain: value - cost, pct: cost ? (value - cost) / cost : 0, realized: sum(all, x => x.realized), ...oldest(items) };
 }
 /* Telda: السعر بيتحدّث على طول. لو العدد مختلف بنعرض الفرق بس، عشان البيع والشرا ليهم فلوس لازم تتسجل */
 function readTelda(S, p, today) {
@@ -88,7 +90,7 @@ function readTelda(S, p, today) {
   if (!prices.length && !diffs.length) return { err: 'مفيش أسهم في حساب Telda' };
   return { prices, diffs, note: !!p.prices_note };
 }
-function teldaPrices(S, r, today) { for (const q of r.prices) { const x = S.stocks.find(y => y.id === q.id); if (x) Object.assign(x, { price: q.price, date: today, src: 'telda', late: r.note || undefined }); } }
+function teldaPrices(S, r, today) { for (const q of r.prices) { const x = S.stocks.find(y => y.id === q.id); if (x) Object.assign(x, { price: q.price, date: today, at: clock().slice(0, 5), src: 'telda', late: r.note || undefined }); } }
 function teldaMatch(S, diffs, today, uid) { for (const d of diffs) { let x = d.id && S.stocks.find(y => y.id === d.id);
   if (x) S.tx.forEach(t => { if (t.stock === x.id) { delete t.stock; delete t.qty; } });
   if (d.gone) { S.stocks = S.stocks.filter(y => y !== x); continue; }
@@ -96,13 +98,14 @@ function teldaMatch(S, diffs, today, uid) { for (const d of diffs) { let x = d.i
   Object.assign(x, { qty0: d.qty, avg0: d.avg, price: d.price, date: today, src: 'telda' }); } }
 /* النسخة المستقلة: الأسعار بتيجي من المساعد جاهزة بالرمز والتاريخ. السعر الأقدم أو الغريب بيتساب */
 function feedStocks(S, f, today) {
-  let n = 0; for (const x of S.stocks || []) { const q = f && f[x.sym]; if (!q || !(q.p > 0) || !/^\d{4}-\d\d-\d\d$/.test(q.d || '') || q.d > today || (x.date && q.d < x.date)) continue;
+  let n = 0; for (const x of S.stocks || []) { const q = f && f[x.sym]; if (!q || !(q.p > 0) || !/^\d{4}-\d\d-\d\d$/.test(q.d || '') || q.d > today || (x.date && q.d < x.date) || (q.d === x.date && x.at && isHM(q.t) && q.t < x.at)) continue;
     if (x.price > 0 && Math.abs(diff(x.date || q.d, q.d)) < 8 && (q.p / x.price > 2 || q.p / x.price < .5)) continue;
-    if (x.price !== q.p || x.date !== q.d) n++; x.price = q.p; x.date = q.d; if (q.s === 'telda') x.src = 'telda'; else x.via = q.s; if (q.s === 'telda') delete x.via; }
+    if (x.price !== q.p || x.date !== q.d) n++; x.price = q.p; x.date = q.d; if (isHM(q.t)) x.at = q.t; else delete x.at; if (q.s === 'telda') x.src = 'telda'; else x.via = q.s; if (q.s === 'telda') delete x.via; }
   return n;
 }
 const usdValue = S => (S.usd || 0) * (S.fx ? S.fx.rate : 0);
 /* السعر اللي رجع من البحث: لازم يكون رقم معقول ومن أيام قليلة، ولو بعيد عن القديم بنسأل قبل ما نغيّره */
+const isHM = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '');
 function checkPrice(kind, x, S, today) {
   if (!x || typeof x !== 'object' || x.error) return { err: 'مالقاش سعر واضح النهارده' };
   const n = v => { const r = +String(v == null ? '' : v).replace(/,/g, ''); return isFinite(r) && r > 0 ? Math.round(r * 100) / 100 : 0; };
@@ -112,7 +115,7 @@ function checkPrice(kind, x, S, today) {
   if (kind === 'usd') { v = { rate: n(x.rate) }; now = v.rate; was = S.fx && S.fx.rate; if (now < 5 || now > 1000) return { err: 'السعر اللي لقاه مش منطقي' }; }
   else { const k21 = n(x.k21), k24 = n(x.k24) || Math.round(k21 * 8 / 7); if (!k21 || Math.abs(k24 / k21 * 7 / 8 - 1) > .03) return { err: 'السعر اللي لقاه مش منطقي' };
     const k18 = n(x.k18); v = { 24: k24, 21: k21, 18: k18 && Math.abs(k18 / k21 * 7 / 6 - 1) < .03 ? k18 : Math.round(k21 * 6 / 7) }; now = k21; was = S.price && S.price[21]; }
-  return { v: Object.assign(v, { date: date > today ? today : date, url }), far: !!was && Math.abs(now / was - 1) > .15 };
+  return { v: Object.assign(v, { date: date > today ? today : date, url }, isHM(x.t) && date <= today ? { at: x.t } : {}), far: !!was && Math.abs(now / was - 1) > .15 };
 }
 function worth(S, today) {
   const acc = sum(S.accounts, a => accBal(S, a)), gold = goldInfo(S).value, stock = stockInfo(S).value, usd = usdValue(S);
@@ -203,9 +206,9 @@ function readDate(s, today, mdy) {
 const CALTAG = /hesba|حِ?سب[ةه]/i;
 function readCal(events, own) {
   return (Array.isArray(events) ? events : []).filter(e => e && e.status !== 'cancelled' && (own || CALTAG.test(e.summary || ''))).map(e => {
-    const when = String(e.start && (e.start.dateTime || e.start.date) || e.created || '').slice(0, 10), clean = String(e.summary || '').replace(/^\s*(?:hesba|حِ?سب[ةه])\s*[:：\-–]?\s*/i, '').trim();
+    const full = String(e.start && (e.start.dateTime || e.start.date) || e.created || ''), when = full.slice(0, 10), hm = e.start && e.start.dateTime ? ' ' + full.slice(11, 19) : '', clean = String(e.summary || '').replace(/^\s*(?:hesba|حِ?سب[ةه])\s*[:：\-–]?\s*/i, '').trim();
     const note = String(e.description || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').trim();
-    const body = note.length > clean.length ? note : clean; return body && /^\d{4}-/.test(when) ? '@' + when + '\n' + body.replace(/^\s*[-–—_=*]{2,}\s*$/gm, '') + '\n---' : ''; }).filter(Boolean).join('\n');
+    const body = note.length > clean.length ? note : clean; return body && /^\d{4}-/.test(when) ? '@' + when + hm + '\n' + body.replace(/^\s*[-–—_=*]{2,}\s*$/gm, '') + '\n---' : ''; }).filter(Boolean).join('\n');
 }
 function parseMany(text, today, seen) {
   /* الـ iPhone بيقلب --- لشرطة طويلة وهو بيكتب، فبنقبل الاتنين */
@@ -213,11 +216,11 @@ function parseMany(text, today, seen) {
   const parts = (lines.some(l => sep.test(l) || isStamp(l)) ? lines.reduce((A, l) => { if (sep.test(l)) A.push(''); else if (isStamp(l)) A.push(l + '\n'); else A[A.length - 1] += l + '\n'; return A; }, ['']) : raw.split(/\n\s*\n/)).map(x => x.trim()).filter(Boolean);
   const out = { items: [], says: [], dup: 0, bad: 0, ad: 0, secret: 0, info: 0, err: '' }, done = new Set(seen || []);
   for (const part of parts) { const m = isStamp(part.split('\n')[0]) && part.match(/^@?([^\n]*)\n?/), body = m ? part.slice(m[0].length).trim() : part; if (!body) continue; const r = parseSMS(body);
-    const date = (m && readDate(latin(m[1]), today)) || readDate(latin(body), today, /16990/.test(body)) || today;
-    if (r.avail != null) out.says.push({ key: r.wallet ? 'wallet' : r.last4, v: r.avail, date });
+    const date = (m && readDate(latin(m[1]), today)) || readDate(latin(body), today, /16990/.test(body)) || today, hm = m && /^@\d{4}-/.test(part) && (m[1].match(/ (\d\d:\d\d(?::\d\d)?)$/) || [])[1], at = hm ? { at: hm } : {};
+    if (r.avail != null) out.says.push(Object.assign({ key: r.wallet ? 'wallet' : r.last4, v: r.avail, date }, at));
     if (r.err) { if (r.secret) out.secret++; else if (r.ad) out.ad++; else if (r.info) out.info++; else out.bad++; out.err = r.err; continue; }
     const key = hash(latin(body).replace(/\s+/g, ' ').trim());
-    if (done.has(key)) { out.dup++; continue; } done.add(key); out.items.push(Object.assign(r, { date, key })); }
+    if (done.has(key)) { out.dup++; continue; } done.add(key); out.items.push(Object.assign(r, { date, key }, at)); }
   return out;
 }
 /* الأنواع: buy شراء · atm سحب كاش · in تحويل داخل · out تحويل خارج · pay سداد كارت · refund استرداد */
@@ -268,8 +271,25 @@ function parseSetup(text) {
   return P;
 }
 const numsOf = o => o.nums && o.nums.length ? o.nums : o.last4 ? [o.last4] : [];
-function heard(S, key, v, date) { if (!key) return; const o = S.bank[key]; if (!o || date >= o.date) S.bank[key] = { v, date }; }
-const bankSays = (S, o) => (o.kind === 'wallet' ? ['wallet'] : []).concat(numsOf(o)).map(k => S.bank[k]).filter(Boolean).sort((a, b) => a.date < b.date ? 1 : -1)[0] || null;
+const stampOf = x => x.date + ' ' + (x.at || '00:00');
+function heard(S, key, v, date, at, me) { if (!key) return; const o = S.bank[key], n = { v, date }; if (at) n.at = at; if (me) n.me = 1; if (!o || stampOf(n) >= stampOf(o)) S.bank[key] = n; }
+const bankSays = (S, o) => (o.kind === 'wallet' ? ['wallet'] : []).concat(numsOf(o), ['id:' + o.id]).map(k => S.bank[k]).filter(Boolean).sort((a, b) => stampOf(a) < stampOf(b) ? 1 : -1)[0] || null;
+const bankKey = o => o.kind === 'wallet' ? 'wallet' : numsOf(o)[0] || 'id:' + o.id;
+/* الحركة دي كانت داخلة في آخر رصيد معروف؟ */
+const counted = (o, t) => !!o.asof && (t.date < o.asof || (t.date === o.asof && (!o.asofAt || !t.at || t.at <= o.asofAt)));
+/* الفرق بين حِسبة والبنك وقت آخر رقم من البنك. v موجب = فلوس خرجت من غير ما تتسجل، سالب = زيادة عند البنك */
+function gap(S, o, today) {
+  const x = !o.need && o.kind !== 'cash' && bankSays(S, o); if (!x) return null; const card = S.cards.includes(o), n = (card ? 'c:' : 'a:') + o.id, r = v => Math.round(v * 100) / 100;
+  if (o.asof && (x.date < o.asof || (x.date === o.asof && o.asofAt && x.at && x.at < o.asofAt))) return null;
+  const own = y => { const k = y.last4 ? numsOf(o).includes(y.last4) : y.wallet && o.kind === 'wallet'; return k || y.peer === n; }; if ((S.inbox || []).some(own)) return null;
+  const late = t => t.date > x.date || (t.date === x.date && x.at && t.at && t.at > x.at), adj = (t, s) => t.adj && t.adj[s];
+  const later = sum(S.tx, t => !late(t) ? 0 : t.from === n && !adj(t, 'from') ? t.amount : t.to === n && !adj(t, 'to') ? -t.amount : 0);
+  const mine = r((card ? o.limit - cardInfo(S, o, today).debt : accBal(S, o)) + later); return { k: n, name: o.name, mine, bank: x.v, v: r(mine - x.v), date: x.date, at: x.at, me: x.me, id: x.v + '|' + stampOf(x) };
+}
+const gaps = (S, today) => S.cards.concat(S.accounts).map(o => gap(S, o, today)).filter(g => g && Math.abs(g.v) >= 1).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+/* رصيد بتاريخ النهارده: اللي هيتسجل بعد اللحظة دي لازم يتخصم */
+const clock = () => { const d = new Date(); return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+const setAt = (o, today) => { if (o.asof === today && today === iso(new Date())) o.asofAt = clock(); else delete o.asofAt; };
 function applySetup(S, P, today, uid) {
   if (P.full) return upgrade(P.full, today);
   const nodeOf = n => { const c = S.cards.find(x => x.last4 === n), a = !c && S.accounts.find(x => numsOf(x).includes(n)); return c ? 'c:' + c.id : a ? 'a:' + a.id : null; };
@@ -277,7 +297,7 @@ function applySetup(S, P, today, uid) {
   if (P.me) S.set.me = P.me; if (P.salary) { S.set.salary = P.salary[0]; S.set.payday = P.salary[1]; }
   for (const f of P.accounts) { let a = S.accounts.find(x => numsOf(x).some(n => f.nums.includes(n))) || S.accounts.find(x => x.name === f.name); const old = !!a, dupe = a && S.accounts.find(x => x !== a && x.name === f.name && !numsOf(x).length && !accBal(S, x) && !S.tx.some(t => t.from === 'a:' + x.id || t.to === 'a:' + x.id));
     if (dupe) S.accounts = S.accounts.filter(x => x !== dupe); if (a) a.name = f.name; if (!a) { a = { id: uid(), name: f.name, kind: f.kind, open: 0, need: true }; S.accounts.push(a); }
-    if (f.nums.length) a.nums = f.nums; if (f.skin) a.skin = f.skin; if (f.bal != null && (!old || a.need || !a.asof || (f.date || today) > a.asof)) { a.open += f.bal - accBal(S, a); a.asof = f.date || today; a.need = false; (a.kind === 'wallet' ? ['wallet'] : numsOf(a).slice(0, 1)).forEach(k => heard(S, k, f.bal, a.asof)); } }
+    if (f.nums.length) a.nums = f.nums; if (f.skin) a.skin = f.skin; if (f.bal != null && (!old || a.need || !a.asof || (f.date || today) > a.asof)) { a.open += f.bal - accBal(S, a); a.asof = f.date || today; setAt(a, today); a.need = false; (a.kind === 'wallet' ? ['wallet'] : numsOf(a).slice(0, 1)).forEach(k => heard(S, k, f.bal, a.asof)); } }
   if (!S.accounts.length) S.accounts.push({ id: uid(), name: 'كاش', kind: 'cash', open: 0 });
   const fresh = [];
   const addTx = () => P.tx.forEach(f => { const me = nodeOf(f.num), v = Math.abs(f.amount), back = f.amount < 0, side = back ? 'to' : 'from'; if (!me) return;
@@ -290,7 +310,7 @@ function applySetup(S, P, today, uid) {
     const own = P.cards.find(x => x.last4 === f.card), due = nextOn(addDays(f.stmt || (own && own.date) || today, 1), c.due); Object.assign(p, { card: c.id, name: f.name, monthly: f.monthly, months: f.months, first: addMonths(due, 1 - paid, c.due), group: f.group, on: f.on, fee: f.fee }); });
   for (const f of P.cards) { let c = S.cards.find(x => x.name === f.name || (f.last4 && x.last4 === f.last4)); if (!c) { c = { id: uid(), name: f.name, last4: f.last4, limit: 0, open: 0, stmt: 1, due: 25, need: true }; S.cards.push(c); } c.skin = f.skin; if (f.last4) c.last4 = f.last4; const k = f.link && S.accounts.find(a => numsOf(a).includes(f.link)); if (k) c.acc = k.id; if (f.avail != null) heard(S, c.last4, f.avail, f.date || today);
     const says = bankSays(S, c); if (c.need && f.limit > 0 && f.stmt >= 1 && f.stmt <= 31 && f.due >= 1 && f.due <= 31 && says && says.v <= f.limit) { Object.assign(c, { limit: f.limit, stmt: f.stmt, due: f.due, need: false, asof: says.date }); c.open += f.limit - says.v - cardInfo(S, c, today).debt; }
-    else if (!c.need && f.avail != null && f.date > (c.asof || '')) { if (f.stmt) c.stmt = f.stmt; if (f.due) c.due = f.due; const n = 'c:' + c.id, later = sum(S.tx, t => t.date > f.date ? (t.from === n ? t.amount : t.to === n ? -t.amount : 0) : 0); c.open += c.limit - f.avail + later - cardInfo(S, c, today).debt; c.asof = f.date; } }
+    else if (!c.need && f.avail != null && f.date > (c.asof || '')) { if (f.stmt) c.stmt = f.stmt; if (f.due) c.due = f.due; const n = 'c:' + c.id, later = sum(S.tx, t => t.date > f.date ? (t.from === n ? t.amount : t.to === n ? -t.amount : 0) : 0); c.open += c.limit - f.avail + later - cardInfo(S, c, today).debt; c.asof = f.date; setAt(c, today); } }
   addTx(); addPlans(); S.tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   /* جمعية اتسجل عليها دفع أو قبض جوه التطبيق مبنلمسهاش */
   P.gams.forEach(f => { let g = S.gams.find(x => x.name === f.name); if (g && S.tx.some(t => t.from === 'g:' + g.id || t.to === 'g:' + g.id)) return; if (!g) { g = { id: uid() }; S.gams.push(g); } Object.assign(g, f); });
@@ -307,7 +327,7 @@ function applySetup(S, P, today, uid) {
 }
 const demoStocks = t => [{ id: 's1', name: 'سهم بنك', sym: '', kind: 'stock', qty0: 200, avg0: 78, price: 84.5 }, { id: 's2', name: 'سهم اتصالات', sym: '', kind: 'stock', qty0: 300, avg0: 42, price: 39.2 }, { id: 's3', name: 'صندوق استثمار', sym: '', kind: 'fund', qty0: 1000, avg0: 12, price: 13.1 }].map(x => Object.assign(x, { sym: '', date: addDays(t, -2) }));
 /* بيانات اتحفظت من نسخة أقدم */
-function upgrade(S, today) { if (!S.stocks) S.stocks = S.demo ? demoStocks(today) : []; if (!S.seen) S.seen = []; if (!S.bank) S.bank = {}; if (!S.alias) S.alias = {}; S.accounts.forEach(a => { if (a.last4 && !a.nums) a.nums = [a.last4]; delete a.last4; });
+function upgrade(S, today) { if (!S.stocks) S.stocks = S.demo ? demoStocks(today) : []; if (!S.seen) S.seen = []; if (!S.bank) S.bank = {}; if (!S.alias) S.alias = {}; if (!S.hush) S.hush = {}; S.accounts.forEach(a => { if (a.last4 && !a.nums) a.nums = [a.last4]; delete a.last4; });
   /* حركات اتسجلت على حسابات التجربة بعد ما اتمسحت: نرجّعها لأول حساب من نفس النوع */
   const fix = k => { const kind = { 'a:cash': 'cash', 'a:bank': 'bank', 'a:wal': 'wallet' }[k]; if (!kind || S.accounts.some(a => 'a:' + a.id === k)) return k; const a = S.accounts.find(x => x.kind === kind) || S.accounts[0]; return a ? 'a:' + a.id : k; };
   S.tx.forEach(t => { t.from = fix(t.from); t.to = fix(t.to); }); return S; }
@@ -344,6 +364,6 @@ function demo(today) {
   T.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   return upgrade(S, today);
 }
-root.H = { feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
+root.H = { clock, gap, gaps, counted, bankKey, feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
 if (typeof module !== 'undefined') module.exports = root.H;
 })(typeof window !== 'undefined' ? window : globalThis);
