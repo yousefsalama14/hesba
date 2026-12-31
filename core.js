@@ -173,6 +173,13 @@ function safe(S, today) {
 const isExp = t => t.to.startsWith('x:'), isInc = t => t.from.startsWith('i:');
 const spent = (S, a, b) => sum(S.tx, t => isExp(t) && t.date >= a && t.date <= b ? t.amount : 0);
 const earned = (S, a, b) => sum(S.tx, t => isInc(t) && t.date >= a && t.date <= b ? t.amount : 0);
+/* الدخل راح فين: كل اللي خرج من الحسابات فعلا. مشتريات الكارت بتتحسب لما تتسدد، عشان ماتتكررش */
+function trail(S, a, b) {
+  const L = S.tx.filter(t => t.date >= a && t.date <= b), acc = k => k[0] === 'a', go = f => sum(L, t => acc(t.from) && f(t.to) ? t.amount : 0);
+  const income = sum(L, t => isInc(t) && acc(t.to) ? t.amount : 0), extra = sum(L, t => 'gop'.includes(t.from[0]) && acc(t.to) ? t.amount : 0);
+  const out = [['exp', go(k => k[0] === 'x')], ['gam', go(k => k[0] === 'g')], ['card', go(k => k[0] === 'c')], ['save', go(k => k[0] === 'o')], ['lend', go(k => k[0] === 'p')]].filter(x => x[1] > 0), used = sum(out, x => x[1]);
+  return { income, extra, total: income + extra, out, used, left: Math.round((income + extra - used) * 100) / 100 };
+}
 function stats(S, range, today) {
   let bars = [], a, b = today, pa = null, pb = null;
   if (range === 'week') { a = addDays(today, -6); pa = addDays(a, -7); pb = addDays(a, -1);
@@ -372,6 +379,6 @@ function demo(today) {
   T.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   return upgrade(S, today);
 }
-root.H = { payLike, payFix, clock, gap, gaps, counted, bankKey, feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
+root.H = { flow: trail, payLike, payFix, clock, gap, gaps, counted, bankKey, feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
 if (typeof module !== 'undefined') module.exports = root.H;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,6 +72,14 @@ const todo = () => [].concat(!S.demo && !S.set.salary ? [{ l: 'المرتب وي
 const demoLine = () => S.demo ? '<p class="demo">نسخة تجريبية، والأرقام كلها وهمية</p>' : '';
 
 /* ---------- الإحصائيات ---------- */
+/* ---------- دخلك راح فين ---------- */
+const FLOW = { exp: ['مصاريف', '#E07A35'], gam: ['الجمعية', '#3F7DF3'], card: ['سداد كروت', '#D65BA3'], save: ['ادخار', '#B98F1E'], lend: ['سلف وناس', '#22A68C'] };
+function flowCard(a, T) { const f = H.flow(S, a, T); if (!(f.total > 0)) return ''; const all = Math.max(f.total, f.used), pc = v => { const p = v / all * 100; return p > 0 && p < 1 ? '<1' : Math.round(p); }, sf = range === 'year' || S.demo && !S.set.salary ? null : H.safe(S, T), over = f.left < 0;
+  const row = (c, n, v) => `<div class="fl"><i style="background:${c}"></i><span>${n}</span><span class="mut sm"><bdi>${pc(v)}%</bdi></span><b>${m(v, { round: 1 })}</b></div>`;
+  const note = over ? `خرج أكتر من اللي دخل بـ ${m(-f.left, { round: 1 })}، من رصيد كان معاك قبل كده.` : sf && sf.held > 0 && sf.cash > 0 ? sf.held >= sf.cash ? 'الباقي كله محجوز لمواعيد الكروت والفواتير قبل المرتب الجاي.' : `محجوز ${m(sf.held, { round: 1 })} لمواعيد الكروت والفواتير قبل المرتب الجاي.` : '';
+  return `<div class="panel flow"><div class="row sp"><b>دخلك راح فين؟</b><b>${m(f.total, { round: 1 })}</b></div><p class="mut sm">من ${dm(a)} لحد النهارده${f.extra > 0 ? `، منهم ${m(f.extra, { round: 1 })} من جمعية أو بيع أو سلف` : ''}</p>
+  <div class="fb" role="img" aria-label="${f.out.map(x => `${FLOW[x[0]][0]} ${pc(x[1])}%`).concat(over ? [] : [`الباقي ${pc(f.left)}%`]).join('، ')}">${f.out.map(x => `<i style="flex-grow:${x[1] / all};background:${FLOW[x[0]][1]}"></i>`).join('')}${f.left > 0 ? `<i style="flex-grow:${f.left / all}"></i>` : ''}</div>
+  ${f.out.map(x => row(FLOW[x[0]][1], FLOW[x[0]][0], x[1])).join('')}${f.left > 0 ? row('#4A5268', 'الباقي معاك', f.left) : ''}${note ? `<p class="sm" style="margin-top:10px">${note}</p>` : ''}${S.cards.length ? '<p class="mut sm" style="margin-top:6px">مشتريات الكارت بتتحسب هنا لما تسددها.</p>' : ''}</div>`; }
 function statsV() {
   const T = today(), s = H.stats(S, range, T), max = Math.max(1, ...s.bars.map(b => b.v)), top = s.bars.reduce((a, b, i) => b.v > s.bars[a].v ? i : a, 0), sel = bar != null && bar < s.bars.length ? bar : top;
   const lab = (b, i) => range === 'week' ? WD[H.day(b.a).getDay()] : range === 'month' ? `أسبوع <bdi>${i + 1}</bdi>` : MS[H.day(b.a).getMonth()];
@@ -85,7 +93,7 @@ function statsV() {
   <div class="bars ${range === 'year' ? 'y' : ''}">${s.bars.map((b, i) => `<button data-act="bar" data-id="${i}" class="${b.future ? 'fut' : ''}" aria-pressed="${i === sel}" aria-label="${lab(b, i).replace(/<[^>]+>/g, '')}: ${S.set.hide ? 'مخفي' : num(Math.round(b.v)) + ' جنيه'}">${i === sel ? `<span class="tip">${m(b.v, { round: 1, u: false })}</span>` : ''}<span class="tr"><i style="height:${b.v ? Math.max(7, b.v / max * 100) : 0}%"></i></span><span>${lab(b, i)}</span></button>`).join('')}</div>
   <p class="mut sm" style="margin-top:12px;text-align:center">${range === 'year' ? MON[H.day(B.a).getMonth()] + ` <bdi>${H.day(B.a).getFullYear()}</bdi>` : B.a === B.b ? dm(B.a) : `من ${dm(B.a)} لـ ${dm(B.b)}`}${B.future ? ' · لسه ماجاش' : ''}</p></div>
   ${ins ? `<div class="ins">${ic('bulb')}<p>${ins}</p></div>` : ''}
-  ${s.income ? `<div class="panel" style="margin-top:12px"><div class="row sp"><span>صرفت من دخلك</span><span class="sm mut">${m(s.total, { round: 1, u: false })} من ${m(s.income, { round: 1 })}</span></div><div class="pb"><i style="width:${s.income ? Math.min(100, s.total / s.income * 100) : 0}%;background:${s.total > s.income ? 'var(--red)' : 'var(--lime)'}"></i></div></div>` : ''}
+  ${flowCard(range === 'year' ? s.a : H.cycle(S, T).start, T)}
   <section class="b"><div class="hd"><h2>أعلى الفئات</h2></div><div class="panel" style="padding-block:4px">${s.cats.map(c => { const n = node('x:' + c.id), d = c.prev ? Math.round((c.v - c.prev) / c.prev * 100) : null; return `<div class="cat"><div class="row"><span class="ico" style="color:${n.col}">${ic(n.ico)}</span><div style="flex:1"><b style="font-weight:500">${esc(n.name)}</b><div class="mut sm"><bdi>${Math.round(c.pct * 100)}%</bdi> من المصروف</div></div><div style="text-align:end"><b style="font-weight:500">${m(c.v, { round: 1 })}</b>${d != null && d !== 0 ? `<div class="sm ${d > 0 ? 'neg' : 'pos'}"><bdi>${d > 0 ? '+' : '−'}${Math.abs(d)}%</bdi></div>` : ''}</div></div><div class="pb"><i style="width:${c.pct * 100}%;background:${n.col}"></i></div></div>`; }).join('') || '<p class="mut" style="padding:14px 0">مفيش مصاريف في الفترة دي.</p>'}</div></section>${demoLine()}`;
 }
 
