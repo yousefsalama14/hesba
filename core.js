@@ -244,7 +244,7 @@ function parseSMS(text) {
   if (!last4 && !wallet && avail == null && /\d\s*%|%\s*\d|(?:استخدم|بكود|ادخل) (?:ال)?كود|برومو|promo ?code|استمتع|عرض خاص|اشترك|اربح|تطبق الشروط/i.test(s)) return { ad: true, err: 'دي رسالة إعلان، مش حركة' };
   if (!amount) return avail != null ? { info: true, err: 'الرسالة فيها رصيد بس', avail, last4, wallet } : { err: 'مالقيتش مبلغ في الرسالة' };
   const pay = /(?:قيد|[إا]يداع|تحويل|[إا]ضافة|صرف|نزول)\s+(?:ال)?(?:راتب|مرتب)|\b(?:salary|payroll)\b/i.test(s) && !/من (?:حساب|محفظت)(?:ك|كم)/.test(s);
-  const kind = pay ? 'in' : /refund|revers|card\b.{0,20}was credited by|استرداد|مرتجع|رد مبلغ/i.test(s) ? 'refund' : /thank you for paying|payment (?:received|of)|تم سداد|سداد مستحقات/i.test(s) ? 'pay' : /سحب صراف|تم سحب|cash withdrawal|\bATM\b/i.test(s) ? 'atm' : /(?:إلى|الى) حساب(?:ك|كم)(?![\u0600-\u06ff])|[إا]ستقبال تحويل|credited|deposit|إيداع|ايداع|تم إضافة|تم اضافة/i.test(s) ? 'in' : /تحويل/.test(s) && /من (?:حساب|محفظت)(?:ك|كم)/.test(s) ? 'out' : 'buy';
+  const kind = pay ? 'in' : /refund|revers|card\b.{0,20}was credited by|استرداد|مرتجع|رد مبلغ/i.test(s) ? 'refund' : /thank you for paying|payment (?:received|of)|(?:تحويل|[إا]يداع|[إا]ضافة|سداد).{0,60}(?:إلى|الى) بطاقت(?:ك|كم)|تم سداد|سداد مستحقات/i.test(s) ? 'pay' : /سحب صراف|تم سحب|cash withdrawal|\bATM\b/i.test(s) ? 'atm' : /(?:إلى|الى) حساب(?:ك|كم)(?![\u0600-\u06ff])|[إا]ستقبال تحويل|credited|deposit|إيداع|ايداع|تم إضافة|تم اضافة/i.test(s) ? 'in' : /تحويل/.test(s) && /من (?:حساب|محفظت)(?:ك|كم)/.test(s) ? 'out' : 'buy';
   let where = '', w;
   if (kind === 'in') w = s.match(/(?:\sمن|\bfrom)\s+(?!حساب)([A-Za-z\u0600-\u06ff][A-Za-z\u0600-\u06ff .'-]*?)\s+(?=برقم|رقم|في|بتاريخ|يوم|on\b)/i);
   else if (kind === 'out') w = s.match(/(?:إلى|الى|لصالح)\s+(.+?)\s*(?=[.،]|برقم|رقم|بتاريخ|في \d|$)/);
@@ -252,7 +252,7 @@ function parseSMS(text) {
   if (!w && kind === 'refund') w = s.match(/\bfrom\s+([^,]{2,40}),/i);
   if (w) where = w[1].trim().replace(/^(?:GEIDEA|PAYMOB(?: ?SOLUTIONS)?)\s*[*-]?\s+/i, '');
   const g = where === 'شحن موبايل' ? ['bills'] : GUESS.find(x => x[1].test(where));
-  return { amount, last4, where: pay ? '' : where, kind, avail, wallet, ...(pay ? { pay: true } : {}), cat: g ? g[0] : 'other' };
+  return { amount, last4, where: pay ? '' : where, kind, avail, wallet, ...(pay ? { pay: true } : {}), ...(kind === 'pay' && /لحظي|instapay/i.test(s) ? { fast: true } : {}), cat: g ? g[0] : 'other' };
 }
 const words = s => String(s || '').toUpperCase().split(/[^A-Z\u0600-\u06ff]+/).filter(x => x.length > 1);
 const sameName = (a, b) => { const A = words(a), B = words(b); if (A.length < 2 || B.length < 2) return false; return A.filter(x => B.includes(x)).length >= Math.min(3, A.length, B.length); };
