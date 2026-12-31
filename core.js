@@ -20,8 +20,15 @@ const flow = (S, node) => sum(S.tx, t => (t.to === node ? t.amount : 0) - (t.fro
 const accBal = (S, a) => a.open + flow(S, 'a:' + a.id);
 const personBal = (S, p) => (p.open || 0) + flow(S, 'p:' + p.id);
 
+const EARLY = 6;
+/* رسالة شبه المرتب: مكتوب فيها راتب، أو مبلغ قريب منه أو أكبر حوالين يوم القبض */
+const payLike = (S, x) => !!x.pay || (S.set.salary > 0 && x.amount >= S.set.salary * .8 && x.amount <= S.set.salary * 3 && Math.min(diff(x.date, nextOn(x.date, S.set.payday)), diff(prevOn(x.date, S.set.payday), x.date)) <= EARLY);
+const payFix = (S, x) => { if (x.kind === 'buy' && !x.where && !x.wallet && x.avail == null && !x.flip && payLike(S, x)) { x.kind = 'in'; x.peer = 'i:salary'; } return x; };
 function cycle(S, today) {
-  const start = prevOn(today, S.set.payday), next = nextOn(addDays(today, 1), S.set.payday);
+  /* المرتب ساعات بينزل قبل ميعاده بكام يوم (إجازة أو آخر الشهر): الدورة بتبدأ من يوم ما نزل فعلا */
+  const early = d => S.tx.reduce((m, t) => t.from === 'i:salary' && t.amount >= (S.set.salary || 0) / 2 && t.date < d && t.date >= addDays(d, -EARLY) && t.date <= today && (!m || t.date < m) ? t.date : m, '');
+  let start = prevOn(today, S.set.payday), next = nextOn(addDays(today, 1), S.set.payday); const e = early(next);
+  if (e) { start = e; next = nextOn(addDays(next, 1), S.set.payday); } else start = early(start) || start;
   return { start, next, left: diff(today, next), days: diff(start, next), passed: diff(start, today) + 1 };
 }
 function planInfo(p, today) {
@@ -144,7 +151,7 @@ function upcoming(S, today, until) {
     for (const t of i.turns) if (!t.got) L.push({ kind: 'turn', id: g.id, name: 'قبض ' + g.name, amount: t.amt, date: t.date, dir: 1 }); }
   for (const k of S.cards) { const i = cardInfo(S, k, today); if (i.mustPay > 0) L.push({ kind: 'card', id: k.id, name: 'سداد ' + k.name, amount: i.mustPay, date: i.due, dir: -1 }); }
   for (const p of S.people) { const b = personBal(S, p); if (b && p.due) L.push({ kind: 'person', id: p.id, name: b > 0 ? 'هتاخد من ' + p.name : 'هتسدد لـ ' + p.name, amount: Math.abs(b), date: p.due, dir: b > 0 ? 1 : -1 }); }
-  if (S.set.salary > 0) L.push({ kind: 'salary', id: 'salary', name: 'المرتب', amount: S.set.salary, date: S.tx.some(t => t.from === 'i:salary' && t.date === c.next) ? addMonths(c.next, 1, S.set.payday) : c.next, dir: 1 });
+  if (S.set.salary > 0) L.push({ kind: 'salary', id: 'salary', name: 'المرتب', amount: S.set.salary, date: c.next, dir: 1 });
   return L.filter(x => x.date <= until).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : b.dir - a.dir);
 }
 /* المسموح في الأسبوع (من السبت للجمعة):
@@ -170,7 +177,7 @@ function stats(S, range, today) {
   let bars = [], a, b = today, pa = null, pb = null;
   if (range === 'week') { a = addDays(today, -6); pa = addDays(a, -7); pb = addDays(a, -1);
     for (let i = 0; i < 7; i++) { const d = addDays(a, i); bars.push({ a: d, b: d }); } }
-  else if (range === 'month') { const c = cycle(S, today); a = c.start; pa = addMonths(a, -1, S.set.payday); pb = addDays(pa, c.passed - 1); if (pb >= a) pb = addDays(a, -1);
+  else if (range === 'month') { const c = cycle(S, today); a = c.start; pa = cycle(S, addDays(a, -1)).start; pb = addDays(pa, c.passed - 1); if (pb >= a) pb = addDays(a, -1);
     for (let d = a; d < c.next; d = addDays(d, 7)) { const e = addDays(d, 6); bars.push({ a: d, b: e < c.next ? e : addDays(c.next, -1), future: d > today }); } }
   else { const t = day(today); for (let i = 11; i >= 0; i--) { const m = onDay(t.getFullYear(), t.getMonth() - i, 1), e = addDays(addMonths(m, 1), -1); bars.push({ a: m, b: e }); } a = bars[0].a; }
   bars.forEach(x => x.v = spent(S, x.a, x.b));
@@ -236,7 +243,8 @@ function parseSMS(text) {
   /* إعلانات: خصم % أو كود أو لينك، ومفيهاش رقم حساب ولا رصيد ولا محفظة */
   if (!last4 && !wallet && avail == null && /\d\s*%|%\s*\d|(?:استخدم|بكود|ادخل) (?:ال)?كود|برومو|promo ?code|استمتع|عرض خاص|اشترك|اربح|تطبق الشروط/i.test(s)) return { ad: true, err: 'دي رسالة إعلان، مش حركة' };
   if (!amount) return avail != null ? { info: true, err: 'الرسالة فيها رصيد بس', avail, last4, wallet } : { err: 'مالقيتش مبلغ في الرسالة' };
-  const kind = /refund|revers|card\b.{0,20}was credited by|استرداد|مرتجع|رد مبلغ/i.test(s) ? 'refund' : /thank you for paying|payment (?:received|of)|تم سداد|سداد مستحقات/i.test(s) ? 'pay' : /سحب صراف|تم سحب|cash withdrawal|\bATM\b/i.test(s) ? 'atm' : /(?:إلى|الى) حساب(?:ك|كم)(?![\u0600-\u06ff])|[إا]ستقبال تحويل|credited|deposit|إيداع|ايداع|تم إضافة|تم اضافة/i.test(s) ? 'in' : /تحويل/.test(s) && /من (?:حساب|محفظت)(?:ك|كم)/.test(s) ? 'out' : 'buy';
+  const pay = /(?:قيد|[إا]يداع|تحويل|[إا]ضافة|صرف|نزول)\s+(?:ال)?(?:راتب|مرتب)|\b(?:salary|payroll)\b/i.test(s) && !/من (?:حساب|محفظت)(?:ك|كم)/.test(s);
+  const kind = pay ? 'in' : /refund|revers|card\b.{0,20}was credited by|استرداد|مرتجع|رد مبلغ/i.test(s) ? 'refund' : /thank you for paying|payment (?:received|of)|تم سداد|سداد مستحقات/i.test(s) ? 'pay' : /سحب صراف|تم سحب|cash withdrawal|\bATM\b/i.test(s) ? 'atm' : /(?:إلى|الى) حساب(?:ك|كم)(?![\u0600-\u06ff])|[إا]ستقبال تحويل|credited|deposit|إيداع|ايداع|تم إضافة|تم اضافة/i.test(s) ? 'in' : /تحويل/.test(s) && /من (?:حساب|محفظت)(?:ك|كم)/.test(s) ? 'out' : 'buy';
   let where = '', w;
   if (kind === 'in') w = s.match(/(?:\sمن|\bfrom)\s+(?!حساب)([A-Za-z\u0600-\u06ff][A-Za-z\u0600-\u06ff .'-]*?)\s+(?=برقم|رقم|في|بتاريخ|يوم|on\b)/i);
   else if (kind === 'out') w = s.match(/(?:إلى|الى|لصالح)\s+(.+?)\s*(?=[.،]|برقم|رقم|بتاريخ|في \d|$)/);
@@ -244,7 +252,7 @@ function parseSMS(text) {
   if (!w && kind === 'refund') w = s.match(/\bfrom\s+([^,]{2,40}),/i);
   if (w) where = w[1].trim().replace(/^(?:GEIDEA|PAYMOB(?: ?SOLUTIONS)?)\s*[*-]?\s+/i, '');
   const g = where === 'شحن موبايل' ? ['bills'] : GUESS.find(x => x[1].test(where));
-  return { amount, last4, where, kind, avail, wallet, cat: g ? g[0] : 'other' };
+  return { amount, last4, where: pay ? '' : where, kind, avail, wallet, ...(pay ? { pay: true } : {}), cat: g ? g[0] : 'other' };
 }
 const words = s => String(s || '').toUpperCase().split(/[^A-Z\u0600-\u06ff]+/).filter(x => x.length > 1);
 const sameName = (a, b) => { const A = words(a), B = words(b); if (A.length < 2 || B.length < 2) return false; return A.filter(x => B.includes(x)).length >= Math.min(3, A.length, B.length); };
@@ -364,6 +372,6 @@ function demo(today) {
   T.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   return upgrade(S, today);
 }
-root.H = { clock, gap, gaps, counted, bankKey, feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
+root.H = { payLike, payFix, clock, gap, gaps, counted, bankKey, feedStocks, readCal, CALTAG, billNext, parseTurns, readTelda, teldaPrices, teldaMatch, checkPrice, usdValue, addPure, iso, day, addDays, addMonths, diff, nextOn, prevOn, accBal, personBal, cycle, planInfo, cardInfo, gamInfo, goldInfo, stockPos, stockInfo, upgrade, parseMany, parseSetup, applySetup, bankSays, heard, numsOf, sameName, readDate, worth, upcoming, safe, stats, spent, earned, isExp, isInc, parseSMS, calc, demo, latin };
 if (typeof module !== 'undefined') module.exports = root.H;
 })(typeof window !== 'undefined' ? window : globalThis);
