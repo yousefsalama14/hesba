@@ -335,7 +335,7 @@ function applySetup(S, P, today, uid) {
 }
 const demoStocks = t => [{ id: 's1', name: 'سهم بنك', sym: '', kind: 'stock', qty0: 200, avg0: 78, price: 84.5 }, { id: 's2', name: 'سهم اتصالات', sym: '', kind: 'stock', qty0: 300, avg0: 42, price: 39.2 }, { id: 's3', name: 'صندوق استثمار', sym: '', kind: 'fund', qty0: 1000, avg0: 12, price: 13.1 }].map(x => Object.assign(x, { sym: '', date: addDays(t, -2) }));
 /* بيانات اتحفظت من نسخة أقدم */
-function upgrade(S, today) { if (!S.stocks) S.stocks = S.demo ? demoStocks(today) : []; if (!S.seen) S.seen = []; if (!S.bank) S.bank = {}; if (!S.alias) S.alias = {}; if (!S.hush) S.hush = {}; S.accounts.forEach(a => { if (a.last4 && !a.nums) a.nums = [a.last4]; delete a.last4; });
+function upgrade(S, today) { if (!S.stocks) S.stocks = S.demo ? demoStocks(today) : []; if (!S.seen) S.seen = []; if (!S.bank) S.bank = {}; if (!S.alias) S.alias = {}; if (!S.hush) S.hush = {}; if (!S.cats) S.cats = []; S.accounts.forEach(a => { if (a.last4 && !a.nums) a.nums = [a.last4]; delete a.last4; });
   /* حركات اتسجلت على حسابات التجربة بعد ما اتمسحت: نرجّعها لأول حساب من نفس النوع */
   const fix = k => { const kind = { 'a:cash': 'cash', 'a:bank': 'bank', 'a:wal': 'wallet' }[k]; if (!kind || S.accounts.some(a => 'a:' + a.id === k)) return k; const a = S.accounts.find(x => x.kind === kind) || S.accounts[0]; return a ? 'a:' + a.id : k; };
   S.tx.forEach(t => { t.from = fix(t.from); t.to = fix(t.to); }); return S; }

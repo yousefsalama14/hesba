@@ -43,7 +43,7 @@ async function start(u) {
   let local = null; try { local = JSON.parse(get(key)); } catch (e) {} if (local && local.demo) local = null;
   const dirty = !!get(key + ':dirty'), was = local && { tx: new Set(local.tx.map(t => t.id)), box: new Set((local.inbox || []).map(x => x.id)) };
   const fetched = Promise.race([getDocsFromServer(col), new Promise((_, no) => setTimeout(() => no(0), local ? 8000 : 15000))]).then(read);
-  const show = async () => { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'app.js?v=738fca72'; s.onload = ok; s.onerror = no; document.head.append(s); }); loaded = true; try { cur = JSON.parse(get(key)); } catch (e) {} };
+  const show = async () => { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'app.js?v=eda00bb4'; s.onload = ok; s.onerror = no; document.head.append(s); }); loaded = true; try { cur = JSON.parse(get(key)); } catch (e) {} };
   const adopt = (S, P, at) => { last = P; sent = at; cur = S; put(key, JSON.stringify(S)); put(key + ':at', at); };
   let cloud = null;
   if (local) {
@@ -54,7 +54,7 @@ async function start(u) {
       const mine = cur; adopt(there, cloud.P, cloud.at); put(key + ':dirty', null); synced = true;
       if (edited) { keep('conflict-' + Date.now(), mine, 'other device was newer'); /* اللي اتسجل في اللحظة دي بيتضاف على النسخة الأحدث */
         const has = new Set(there.tx.map(t => t.id)), add = mine.tx.filter(t => !was.tx.has(t.id) && !has.has(t.id)), left = new Set((mine.inbox || []).map(x => x.id));
-        there.inbox = (there.inbox || []).filter(x => !was.box.has(x.id) || left.has(x.id)); if (add.length) { there.tx = add.concat(there.tx); there.tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0); } put(key, JSON.stringify(there)); put(key + ':dirty', '1'); }
+        there.inbox = (there.inbox || []).filter(x => !was.box.has(x.id) || left.has(x.id)); if (add.length) { there.tx = add.concat(there.tx); there.tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0); } const ids = new Set((there.cats || []).map(c => c.id)); there.cats = (there.cats || []).concat((mine.cats || []).filter(c => !ids.has(c.id) && add.some(t => t.to === 'x:' + c.id))); put(key, JSON.stringify(there)); put(key + ':dirty', '1'); }
       window.HESBA.replace && window.HESBA.replace(there); cur = there; if (edited) push();
     } else { if (there) last = cloud.P; synced = true; if (edited || cloud && !there) push(); }
   } else {
