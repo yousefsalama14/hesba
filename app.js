@@ -48,13 +48,28 @@ const nextIco = `<span class="mut">${ic('next')}</span>`;
 function groupBills(L) { const out = []; L.forEach(x => { if (x.kind !== 'bill') return out.push(x); const same = L.filter(y => y.kind === 'bill' && y.date === x.date); if (same.length < 3) return out.push(x); if (same[0] === x) out.push({ kind: 'bills', id: x.date, name: `${same.length > 10 ? `${same.length} فاتورة` : `${same.length} فواتير`}`, est: same.some(y => y.est), amount: same.reduce((s, y) => s + y.amount, 0), date: x.date, dir: -1 }); }); return out; }
 const dueRow = x => { const d = H.day(x.date), T = today(); return `<button class="li" data-act="due" data-id="${x.kind}:${esc(x.id)}"><span class="when"><bdi>${d.getDate()}</bdi><small>${MS[d.getMonth()]}</small></span><span class="t"><b>${esc(x.name)}</b><span class="mut sm">${H.diff(T, x.date) > 0 ? 'بعد ' + days(H.diff(T, x.date)) : H.diff(T, x.date) < 0 ? '<span class="neg">فات ميعاده</span>' : 'النهارده'}</span></span><span class="v ${x.dir > 0 ? 'pos' : ''}">${x.est ? '<span class="u">حوالي </span>' : ''}${m(x.dir * x.amount, { sign: x.dir > 0 })}</span></button>`; };
 function billsSheet(d) { const L = H.upcoming(S, today(), d).filter(x => x.kind === 'bill' && x.date === d); if (!L.length) return; sheet(`${head('فواتير ' + dm(d))}${L.map(dueRow).join('')}<p class="mut sm" style="margin-top:12px">اضغط على الفاتورة بعد ما تدفعها، واكتب المبلغ الفعلي.</p>`); }
+/* ---------- حالة رسايل البنك: بتيجي، مفيش جديد، أو ماوصلتش ---------- */
+let ms = '', msLow = false, msT = 0;
+const spin = '<i class="spin" aria-hidden="true"></i>';
+const msTop = () => { const n = S.inbox.length, L = ms === 'load' || ms === 'slow', on = ms && !msLow;
+  if (n) return `<button class="strip top" data-act="inbox"><em class="mi">${ic('msg')}${on && L ? spin : ''}</em><span>${n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `<bdi>${n}</bdi> ${n <= 10 ? 'حركات' : 'حركة'}`} مستنية مراجعتك<small>${on && L ? 'بيشوف لو فيه رسايل تانية…' : 'من رسايل البنك'}</small></span>${ic('next')}</button>`;
+  return on ? msBox() : ''; };
+const msBox = () => ms === 'none' ? `<div class="strip top calm"><em class="mi mok">${ic('check')}</em><span>مفيش رسايل جديدة<small>كل رسايلك متراجعة</small></span></div>`
+  : ms === 'fail' ? `<button class="strip top calm bad" data-act="calre"><em class="mi">${ic('msg')}</em><span>رسايل البنك ماوصلتش<small>دوس عشان تجرب تاني</small></span></button>`
+  : `<div class="strip top calm load"><em class="mi">${ic('msg')}${spin}</em><span>بيجيب رسايل البنك…<small>${ms === 'slow' ? 'النت بطيء شوية، استنى ثواني' : 'ثواني وهتظهر هنا'}</small></span></div>`;
+const msIdle = () => ms && msLow ? msBox().replace('strip top', 'strip') : `<button class="strip calm" data-act="cal">${ic('msg')}<span>هات رسايل البنك الجديدة</span>${ic('next')}</button>`;
+/* بيغيّر مكان الرسايل بس، من غير ما يعيد رسم الشاشة */
+function setMs(v, low) { clearTimeout(msT); const e = $('#msgs'), was = e && e.textContent.trim(); ms = v; if (low != null) msLow = low; const l = $('#msgsLow'); if (l) l.innerHTML = msIdle();
+  if (v === 'load') msT = setTimeout(() => setMs('slow'), 8000); else if (v) msT = setTimeout(() => setMs(''), v === 'none' ? 2600 : 7000);
+  if (!e) return; const h = msTop(); if (!h && was) { e.classList.add('out'); setTimeout(() => { if (!ms) { const x = $('#msgs'); if (x && !S.inbox.length) { x.firstElementChild.innerHTML = ''; x.classList.remove('out'); } if (tab === 'home' && !$('#sheet').classList.contains('on')) render(); } }, 320); return; }
+  e.classList.remove('out'); e.firstElementChild.innerHTML = h; if (h && !was) { e.classList.add('in'); setTimeout(() => e.classList.remove('in'), 340); } }
 function home() {
   const T = today(), w = H.worth(S, T), c = H.cycle(S, T), sf = H.safe(S, T), inc = H.earned(S, c.start, T), exp = H.spent(S, c.start, T), pct = sf.budget ? sf.used / sf.budget : sf.used ? 2 : 0;
   const hr = new Date().getHours(), soon = groupBills(H.upcoming(S, T, H.addDays(T, 30))).slice(0, 6), seg = 28, on = sf.used ? Math.min(seg, Math.max(1, Math.round(pct * seg))) : 0;
   return `<div class="row top"><span class="av">${esc((S.set.name || 'ح').slice(0, 1))}</span><div style="flex:1"><span class="mut sm">${hr >= 4 && hr < 12 ? 'صباح الخير' : 'مساء الخير'}</span><h1>${esc(S.set.name)}</h1></div>
   <button class="round" data-act="hide" aria-label="${S.set.hide ? 'إظهار الأرقام' : 'إخفاء الأرقام'}">${ic(S.set.hide ? 'eyeoff' : 'eye')}</button>
   <button class="round" data-act="settings" aria-label="الإعدادات">${ic('gear')}</button></div>
-  ${S.inbox.length ? `<button class="strip top" data-act="inbox">${ic('msg')}<span>${S.inbox.length === 1 ? 'حركة واحدة' : S.inbox.length === 2 ? 'حركتين' : `<bdi>${S.inbox.length}</bdi> ${S.inbox.length <= 10 ? 'حركات' : 'حركة'}`} من رسايل البنك مستنية مراجعتك</span>${ic('next')}</button>` : ''}${homeGap()}<div class="hero"><button class="worth" data-act="tab" data-id="wealth"><span class="mut">رأس المال</span><div class="big">${m(w.net, { round: 1 })}</div>
+  <div id="msgs" class="ms" role="status"><div>${msTop()}</div></div>${homeGap()}<div class="hero"><button class="worth" data-act="tab" data-id="wealth"><span class="mut">رأس المال</span><div class="big">${m(w.net, { round: 1 })}</div>
     <div class="two"><span><i class="dot" style="background:#1E9E68"></i>ليك ${m(w.assets, { u: false, round: 1 })}</span><span><i class="dot" style="background:#D9483B"></i>عليك ${m(w.debts, { u: false, round: 1 })}</span></div>${S.cards.some(c => c.need) ? '<div class="sm" style="margin-top:10px;color:#9A5B00">من غير مديونية الكروت الناقصة</div>' : ''}</button>
   <div style="position:relative"><button class="join" style="top:4px" data-act="move" aria-label="تحويل بين الحسابات">${ic('swap')}</button>
   <div class="safe">${!S.demo && !S.set.salary ? `<span class="mut">مسموحلك تصرف في الأسبوع</span><p style="margin:4px 0 14px;font-weight:500">اكتب المرتب ويوم القبض عشان يتحسب.</p><button class="btn2" style="background:var(--lime);color:#12160A" data-act="fsalary">اكتب المرتب</button>` : `<span class="mut">مسموحلك تصرف في الأسبوع</span><div class="big">${m(sf.budget)}</div>${sf.free < 0 ? `<p class="sm" style="margin-top:4px">المحجوز للالتزامات ومشتريات الكروت أكبر من اللي معاك بـ ${m(-sf.free, { round: 1 })}</p>` : ''}
@@ -63,7 +78,7 @@ function home() {
     <div class="row sp sm mut" style="margin-top:4px"><span>${H.diff(T, sf.to) === 0 ? 'آخر يوم في الأسبوع' : `لحد ${WD[H.day(sf.to).getDay()] === 'جمعة' ? 'الجمعة' : 'القبض'} ${dm(sf.to)}`}</span><span>المرتب بعد ${days(c.left)}</span>`}</div></div></div></div>
   <div class="pills"><button data-act="lend">${ic('lend')}سلفة</button><button data-act="paygam">${ic('gam')}قسط جمعية</button><button data-act="paycard">${ic('card')}سداد كارت</button><button data-act="goldnew">${ic('gold')}شراء دهب</button></div>
   ${todo().length ? `<button class="strip todo" data-act="todo">${ic('edit')}<span>ناقص: ${esc(todo()[0].l)}${todo().length > 1 ? ` و<bdi>${todo().length - 1}</bdi> كمان` : ''}</span>${ic('next')}</button>` : ''}
-  ${bankDue() ? `<button class="strip calm" data-act="bank">${ic('check')}<span>طابق مع البنك. آخر مرة من ${days(H.diff(S.set.checked, T))}</span>${ic('next')}</button>` : !S.inbox.length && S.set.cal ? `<button class="strip calm" data-act="cal">${ic('msg')}<span>هات رسايل البنك الجديدة</span>${ic('next')}</button>` : ''}
+  ${bankDue() ? `<button class="strip calm" data-act="bank">${ic('check')}<span>طابق مع البنك. آخر مرة من ${days(H.diff(S.set.checked, T))}</span>${ic('next')}</button>` : !S.inbox.length && S.set.cal && (!ms || msLow) ? `<div id="msgsLow">${msIdle()}</div>` : ''}
   <div class="tiles"><div class="tile"><span class="mut sm">دخل الدورة</span><div class="v">${m(inc, { round: 1 })}</div>${dots(false)}</div><div class="tile"><span class="mut sm">مصروف الدورة</span><div class="v">${m(exp, { round: 1 })}</div>${dots(true)}</div></div>
   <section class="b"><div class="hd"><h2>جاي قريب</h2></div><div class="panel" style="padding-block:6px">${soon.map(dueRow).join('') || '<p class="mut" style="padding:14px 0">مفيش حاجة جاية قريب.</p>'}</div></section>
   <section class="b"><div class="hd"><h2>آخر الحركات</h2><button class="lnk" data-act="all">الكل</button></div><div class="panel" style="padding-block:6px">${S.tx.slice(0, 5).map(txRow).join('')}</div></section>${demoLine()}`;
@@ -119,17 +134,17 @@ function takeMsgs(text) {
 async function feed(want) {
   if (S.demo) return want ? toast('استورد بياناتك الأول') : 0;
   if (busy.feed) return; busy.feed = 1; if (want) { busy[want] = 1; const b = $('#sheet .cal'); if (want === 'cal' && b) { b.disabled = true; b.textContent = 'بيجيب الرسايل…'; } else render(); }
-  const say = t => { if (want) toast(t); };
+  const say = t => { if (want) toast(t); }, msgs = !want || want === 'cal'; if (msgs) setMs('load', !!want);
   try {
-    const f = await X.feed(S.stocks.map(x => x.sym).filter(Boolean)), b = snap(), t = today(); let got = 0;
+    const f = await Promise.race([X.feed(S.stocks.map(x => x.sym).filter(Boolean)), new Promise((_, no) => setTimeout(no, 4e4, { t: 'المساعد اتأخر. جرّب تاني' }))]), b = snap(), t = today(); let got = 0;
     const g = H.checkPrice('gold', f.gold, S, t), u = H.checkPrice('usd', f.usd, S, t); if (g.v && !g.far) S.price = g.v; if (u.v && !u.far) S.fx = u.v; H.feedStocks(S, f.stocks, t);
     const text = H.readCal(f.sms, false), R = text ? takeMsgs(text) : null; got = R ? R.r.items.length : 0; if (R) S.set.cal = 1;
-    if (JSON.stringify(S) !== b) save(); busy[want] = 0; if (want === 'cal' || !$('#sheet').classList.contains('on')) render();
+    if (JSON.stringify(S) !== b) save(); busy[want] = 0; if (msgs) setMs(S.inbox.length || want ? '' : 'none'); if (want === 'cal' || !$('#sheet').classList.contains('on')) render();
     if (want === 'cal') { if (S.inbox.length) inbox(R && got && R.skip ? `اتساب: ${R.skip}` : ''); else { close(); toast(text ? 'مفيش رسايل جديدة' : 'مفيش رسايل من الـ Shortcut لسه'); } }
     else if (want === 'gold' || want === 'usd') { const r = want === 'gold' ? g : u; if (r.err) (want === 'usd' ? F.fx : F.price)(null, r.err + '. اكتب السعر بنفسك دلوقتي.'); else if (r.far) (want === 'usd' ? F.fx : F.price)(r.v, 'السعر ده بعيد عن اللي متسجل عندك. راجعه قبل ما تحفظ.'); else toast(want === 'gold' ? 'سعر الدهب اتحدّث' : 'سعر الدولار اتحدّث'); }
     else if (want === 'stock') toast('دي أحدث أسعار وصلت');
-    else if (got && !$('#sheet').classList.contains('on')) toast(got === 1 ? 'رسالة بنك جديدة مستنياك' : 'رسايل بنك جديدة مستنياك');
-  } catch (e) { busy[want] = 0; if (want && want !== 'cal') render(); say(e && e.t || 'المساعد ماردّش. جرّب بعد شوية'); }
+    else if (got && tab !== 'home' && !$('#sheet').classList.contains('on')) toast(got === 1 ? 'رسالة بنك جديدة مستنياك' : 'رسايل بنك جديدة مستنياك');
+  } catch (e) { busy[want] = 0; if (msgs) setMs(want ? '' : 'fail'); if (want && want !== 'cal') render(); say(e && e.t || 'المساعد ماردّش. جرّب بعد شوية'); }
   finally { busy.feed = 0; const b = $('#sheet .cal'); if (b) { b.disabled = false; b.innerHTML = ic('msg') + 'هات رسايل البنك'; } }
 }
 /* رسايل البنك من Google Calendar. quiet = لوحدها وقت فتح التطبيق، من غير ما تزعج */
@@ -472,7 +487,7 @@ const A = {
   reset: () => { const b = snap(); S = H.demo(today()); cur = bar = null; close(); commit('رجعت بيانات التجربة', b); },
   mode: id => { add.mode = id; if (id === 'mov' && !/^[apg]/.test(add.from)) add.from = 'a:bank'; if (id === 'exp' && !/^[ac]/.test(add.from)) add.from = 'a:cash'; if (id === 'inc' && add.to[0] !== 'a') add.to = 'a:bank'; add.from = real(add.from); add.to = real(add.to); if (id === 'mov' && add.from === add.to) add.to = S.accounts.map(a => 'a:' + a.id).find(x => x !== add.from) || add.to; add.title = ''; add.bill = null; drawAdd(); },
   cat: id => { const a = add; if (id === 'other') return openCat({ ret: c => { add = a; if (c) add.cat = c; drawAdd(); } }); add.cat = id; drawAdd(); }, inc: id => { add.inc = id; drawAdd(); }, from: id => { add.from = id; drawAdd(); }, to: id => { add.to = id; drawAdd(); }, saveadd: saveAdd,
-  cats: catsSheet, catnew: () => openCat({ list: 1, ret: () => catsSheet() }), catedit: id => openCat({ id, ret: () => catsSheet() }), ncico: k => { nc.ico = k; nc.own = true; ncSync(); }, nccol: c => { nc.col = c; ncSync(); }, ncsave: saveCat, ncdel: delCat, ncback: () => ncLeave(), ncother: () => ncLeave('other'),
+  calre: () => fetchCal(true), cats: catsSheet, catnew: () => openCat({ list: 1, ret: () => catsSheet() }), catedit: id => openCat({ id, ret: () => catsSheet() }), ncico: k => { nc.ico = k; nc.own = true; ncSync(); }, nccol: c => { nc.col = c; ncSync(); }, ncsave: saveCat, ncdel: delCat, ncback: () => ncLeave(), ncother: () => ncLeave('other'),
   key: k => { let e = add.expr; if (k === 'del') e = e.slice(0, -1); else if (k === '+' || k === '-') { if (e) e = e.replace(/[+\-.]$/, '') + k; } else { const c = e.split(/[+\-]/).pop(); if (k === '.' && c.includes('.')) return; if (/\.\d\d$/.test(c) || c.replace('.', '').length > 8) return; if (!c && k === '00') k = '0'; e = c === '0' && k !== '.' ? e.slice(0, -1) + k : e + (k === '.' && !c ? '0.' : k); if (/(^|[+\-])00$/.test(e)) e = e.slice(0, -1); } add.expr = e; drawAdd(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = A[b.dataset.act]; if (f) { const act = b.dataset.act, id = b.dataset.id; if (act !== 'undo') $('#toast').classList.remove('on'); f(id); if (add && /^(key|cat|inc|from|to|mode)$/.test(act)) { const el = document.querySelector(`#sheet [data-act="${act}"][data-id="${CSS.escape(id)}"]`); el && el.focus({ preventScroll: true }); } } });
@@ -485,6 +500,7 @@ $('.fab').innerHTML = ic('plus');
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ tab, range, wf, cur }));
 const boot = d => { d = d || {}; if (TABS.some(t => t[0] === d.tab)) tab = d.tab; if (d.range) range = d.range; if (d.wf) wf = d.wf; if (d.cur) cur = d.cur; render(); };
 if (hot && hot.ready) { render(); hot.ready(boot); } else boot(hot && hot.data);
+if (X && X.ready && !S.demo) { ms = 'load'; render(); setMs(navigator.onLine === false ? 'fail' : 'load'); setTimeout(() => { if (!busy.feed && (ms === 'load' || ms === 'slow')) setMs('fail'); }, 25000); }
 if (X && X.ready) X.ready.then(() => { calAt = 0; autoCal(); }); else autoCal();
 oldInbox();
 if (X) X.replace = s => { S = s; H.upgrade(S, today()); oldInbox(); undo = null; if (!$('#sheet').classList.contains('on')) render(); };

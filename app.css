@@ -121,3 +121,11 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit
 /* دخلك راح فين */
 .flow{margin-top:12px}.flow b{font-weight:500}.fb{display:flex;gap:2px;height:18px;margin:14px 0 8px}.fb i{min-width:4px;flex-basis:0;border-radius:3px;background:#4A5268}.fb i:first-child{border-radius:3px 9px 9px 3px}.fb i:last-child{border-radius:9px 3px 3px 9px}.fb i:only-child{border-radius:9px}
 .fl{display:grid;grid-template-columns:12px 1fr auto minmax(92px,auto);gap:10px;align-items:center;min-height:38px}.fl i{width:12px;height:12px;border-radius:4px}.fl b{text-align:end}
+/* رسايل البنك وهي بتيجي */
+.ms{display:grid;grid-template-rows:1fr}.ms>div{min-height:0;overflow:hidden}.ms.in{animation:msin .32s cubic-bezier(.2,.8,.3,1)}.ms.out{grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s cubic-bezier(.3,.7,.3,1),opacity .2s}
+@keyframes msin{from{grid-template-rows:0fr;opacity:0}}
+.mi{position:relative;width:34px;height:34px;margin-block:-5px;margin-inline-start:-6px;flex:none;display:grid;place-items:center;color:var(--lime)}.strip.calm .mi{color:var(--blue2)}.strip.calm .mi.mok{color:var(--green)}.strip.bad .mi{color:var(--amber)}
+.strip .mi svg{font-size:16px}.strip small{display:block;color:var(--mut);font-size:12.5px;margin-top:1px}
+.spin{position:absolute;inset:0;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 22%,transparent);border-top-color:currentColor;animation:spin .85s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.strip.load{position:relative;overflow:hidden}.strip.load::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,#8DB2FF1c 50%,transparent 65%);background-size:220% 100%;animation:sheen 1.5s linear infinite}@keyframes sheen{from{background-position:-60% 0}to{background-position:160% 0}}
+@media(prefers-reduced-motion:reduce){.ms.in,.strip.load::after{animation:none}.spin{animation-duration:2.4s}}
